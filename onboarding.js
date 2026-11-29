@@ -533,6 +533,7 @@ async function guideCreateTree() {
     rememberTree(id, title);
     await openCheckedSheet(id, { canEdit: true });
     showToast('Your tree is ready! Tap + on your box to add your family.', 'success');
+    trackTreeEvent('tree-created', id);
   } catch (err) {
     guideError(esc(err.message));
   }

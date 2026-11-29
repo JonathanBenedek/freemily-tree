@@ -139,7 +139,9 @@ When you sign in, the site asks Google only for:
 - **Access to the files you create or select with the site** (Google Drive `drive.file`). It cannot see any other files in your Google Drive.
 - **Your name and email address**, to show who is signed in and to name a new tree.
 
-The sign-in token is kept only in your browser, for about an hour or until you sign out. Full details: [privacy policy](https://freemilytree.com/privacy.html) and [terms of service](https://freemilytree.com/terms.html).
+The sign-in token is kept only in your browser, for about an hour or until you sign out.
+
+freemilytree.com counts visits with Umami (no cookies) and receives error reports through Sentry. Neither receives your tree's people, its sheet ID or link, or your email: addresses are sent without the tree link, a tree is counted by a one-way fingerprint of its ID, and error reports are scrubbed before they leave the browser. Full details: [privacy policy](https://freemilytree.com/privacy.html) and [terms of service](https://freemilytree.com/terms.html).
 
 ## How it works
 
@@ -226,7 +228,7 @@ Then open [http://localhost:3000](http://localhost:3000). The site needs to be s
 Upload these files to the root of your site:
 
 ```
-index.html  config.js  app.js  onboarding.js  share.js  style.css
+index.html  config.js  analytics.js  app.js  onboarding.js  share.js  requests.js  style.css
 manifest.json  privacy.html  terms.html  robots.txt  sitemap.xml
 favicon.ico  favicon-32.png  apple-touch-icon.png  icon-192.png  icon-512.png  og-image.png
 ```
@@ -249,6 +251,15 @@ cp .deploy.env.example .deploy.env   # then fill in your bucket, address and dis
 
 It needs the AWS CLI, signed in with permission to write to the bucket and create CloudFront invalidations.
 
+### Optional: visit statistics and error reports
+
+Both are off unless you add their keys to `config.js`, and neither runs on `localhost`.
+
+- **Visit statistics:** create a free account at [Umami Cloud](https://cloud.umami.is), add your site, and copy its **Website ID** into `umamiWebsiteId`. If you host Umami yourself, also set `umamiScriptUrl`.
+- **Error reports:** create a free [Sentry](https://sentry.io) project of type *Browser JavaScript*, and copy its **DSN** into `sentryDsn`. In the project settings, under *Security & Privacy*, turn on *Prevent Storing of IP Addresses*.
+
+`analytics.js` removes tree links, IDs and email addresses before anything is sent. If you turn either one on, mention it in your privacy policy.
+
 ### Optional: other ways to edit
 
 Under **Settings > Advanced**, a user can use their own Google Cloud Client ID instead of the site's, or connect an Apps Script web app that writes to the sheet. These are mainly for special setups; the built-in sign-in covers normal use.
@@ -263,7 +274,8 @@ Under **Settings > Advanced**, a user can use their own Google Cloud Client ID i
 | `share.js` | The Share dialog: links, inviting editors, change request settings |
 | `requests.js` | Change requests: preparing the email for viewers, and the review dialog for editors |
 | `style.css` | All styles, including the mobile layout |
-| `config.example.js` | Template for `config.js` (Google Client ID, API key, project number) |
+| `analytics.js` | Optional visit statistics (Umami) and error reports (Sentry), with tree links and IDs removed |
+| `config.example.js` | Template for `config.js` (Google settings, optional analytics keys) |
 | `server.js` | Small local development server (`node server.js`) |
 | `deploy.sh` | Optional deploy script for AWS S3 and CloudFront |
 | `privacy.html`, `terms.html` | Privacy policy and terms of service |

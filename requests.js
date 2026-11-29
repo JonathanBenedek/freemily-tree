@@ -232,7 +232,7 @@ function closeSendScreen() {
 
 function markRequestSent() {
   if (!sendingRequest) return;
-  if (!sendingRequest.counted) { countSentRequest(); sendingRequest.counted = true; }
+  if (!sendingRequest.counted) { countSentRequest(); sendingRequest.counted = true; trackTreeEvent('change-request-sent', state.sheetId); }
   $('request-send-done').classList.remove('hidden');
 }
 

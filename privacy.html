@@ -24,7 +24,14 @@
   <p>Family Tree ("the app") is a free tool for visualising and managing family tree data stored in a Google Sheet that belongs to you.</p>
 
   <h2>Data We Collect</h2>
-  <p>The app has no servers or database of its own and does not collect, store, sell, or share any personal data. Your family tree data stays in your own Google Sheet. The app reads it directly from Google and displays it in your browser.</p>
+  <p>The app has no servers or database of its own and does not sell or share personal data. Your family tree data stays in your own Google Sheet. The app reads it directly from Google and displays it in your browser.</p>
+
+  <h2>Visit Statistics &amp; Error Reports</h2>
+  <p>To know how many people use the site and to fix problems, freemilytree.com uses two services. Neither one receives the people in your tree, your sheet's ID or address, your name, or your email address.</p>
+  <ul>
+    <li><strong>Umami</strong> (visit statistics) counts visits and a few actions, such as opening a tree, adding a person, or copying a share link. It uses no cookies and does not identify you. It records the country, browser, device type, and the website you came from (only its name, like google.com). Tree links work like keys, so the address is always sent as just "freemilytree.com", without the tree link. To count how many different trees are opened, the app sends a short code made from the tree's ID with a one-way function: it can't be turned back into the ID or used to open the tree.</li>
+    <li><strong>Sentry</strong> (error reports) receives a technical report when something breaks in the app: the error message, which part of the code failed, and the browser and device type. Before a report is sent, the app removes web addresses' details, IDs, access codes, and email addresses from it. IP addresses are not stored.</li>
+  </ul>
 
   <h2>Google Account Sign-In</h2>
   <p>Viewing a tree does not require signing in. If you choose to sign in to edit, the app uses Google Sign-In to get a temporary access token. It requests:</p>
@@ -63,7 +70,7 @@
   <p>You can remove the app's access at any time in your <a href="https://myaccount.google.com/permissions" target="_blank">Google account permissions</a>. Your sheet stays in your Google Drive; delete it there if you no longer want it.</p>
 
   <h2>Third-Party Services</h2>
-  <p>The app uses Google services: Google Identity Services (sign-in), the Google Sheets API, the Google Drive API, and the Google Picker. Please refer to <a href="https://policies.google.com/privacy" target="_blank">Google's Privacy Policy</a> for how Google handles data.</p>
+  <p>The app uses Google services: Google Identity Services (sign-in), the Google Sheets API, the Google Drive API, and the Google Picker. Please refer to <a href="https://policies.google.com/privacy" target="_blank">Google's Privacy Policy</a> for how Google handles data. Visit statistics are handled by <a href="https://umami.is/privacy" target="_blank">Umami</a> and error reports by <a href="https://sentry.io/privacy/" target="_blank">Sentry</a>, as described above.</p>
 
   <h2>Contact</h2>
   <p>If you have any questions about this privacy policy, please open an issue at the project repository or contact the site owner.</p>

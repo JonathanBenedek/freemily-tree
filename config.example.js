@@ -15,4 +15,12 @@ window.FREEMILY_CONFIG = {
 
   // Your Google Cloud project number (Cloud overview > Dashboard > Project info).
   googleAppId: 'YOUR_PROJECT_NUMBER',
+
+  // Optional: visit statistics with Umami (https://umami.is). Leave empty to turn off.
+  // umamiScriptUrl is only needed if you host Umami yourself.
+  umamiWebsiteId: '',
+  umamiScriptUrl: '',
+
+  // Optional: error reports with Sentry (https://sentry.io). Leave empty to turn off.
+  sentryDsn: '',
 };

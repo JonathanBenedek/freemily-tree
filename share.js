@@ -101,6 +101,7 @@ async function copyShareLink() {
   try {
     await navigator.clipboard.writeText($('share-link-input').value);
     btn.textContent = '✓ Copied';
+    trackTreeEvent('share-link-copied', state.sheetId);
     setTimeout(() => { btn.textContent = 'Copy'; }, 1600);
   } catch {
     $('share-link-input').select();
@@ -287,6 +288,7 @@ async function onInviteClick() {
     await inviteEditor(state.sheetId, email);
     input.value = '';
     showToast(`Invited ${email}. Google will email them a link.`, 'success');
+    trackTreeEvent('editor-invited', state.sheetId);
     renderEditorsSection();
   } catch (err) {
     errEl.innerHTML = err.status === 403

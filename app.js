@@ -641,6 +641,20 @@ async function onLoadClick() {
   await loadTree(id, { applyParams: true });
 }
 
+// ── Analytics (analytics.js; no-ops when it's off) ───────────────────
+// Trees are counted by fingerprint only, once per tree per page load.
+const trackedTrees = new Set();
+const sizeBucket = n => (n <= 10 ? '1-10' : n <= 50 ? '11-50' : n <= 200 ? '51-200' : '200+');
+async function trackTreeEvent(name, sheetId, data = {}) {
+  if (!window.ftTrack || !sheetId) return;
+  window.ftTrack(name, { tree: await window.ftTreeFingerprint(sheetId), ...data });
+}
+function trackTreeOpened(sheetId, count) {
+  if (trackedTrees.has(sheetId)) return;
+  trackedTrees.add(sheetId);
+  trackTreeEvent('tree-opened', sheetId, { size: sizeBucket(count), editor: canEdit() ? 'yes' : 'no' });
+}
+
 async function loadTree(sheetId, { applyParams = false, restorePersonId = null, restoreMode = null } = {}) {
   setLoading(true);
   hideHome();
@@ -664,8 +678,10 @@ async function loadTree(sheetId, { applyParams = false, restorePersonId = null, 
     }
     if (applyParams) applyUrlParams();
     if (restorePersonId) restorePersonFocus(restorePersonId, restoreMode);
+    trackTreeOpened(sheetId, people.length);
   } catch (err) {
     console.error(err);
+    trackTreeEvent('tree-load-failed', sheetId);
     showError(setupError, `Could not load sheet: ${err.message}`);
     // Not the settings form: the guide explains what's wrong in plain words (onboarding.js)
     showTreeLoadProblem(sheetId);
@@ -1001,6 +1017,7 @@ async function onSignInClick() {
 // After sign-in: find this person's trees in Google Drive (any browser), and
 // if no tree is open yet, open the most recent one.
 async function afterSignIn(token) {
+  window.ftTrack?.('signed-in');
   if (!usingSharedSignIn()) return;
   const found = await discoverTrees(token).catch(() => null);
   if (!state.treeOpen && !state.importMode) {
@@ -1568,6 +1585,33 @@ function computeLayout(people, genOverride = null, focalId = null, viewMode = 'f
         });
       }
       resolveRowOverlapsSubtree(rows[g]);
+    }
+
+    // Final top-down sweep. Pushing a family right in the pass above also
+    // moves its children, which can land on a neighbouring family's children
+    // in a row that was already sorted out. Going down row by row, and only
+    // moving people in lower rows along with a pushed family, leaves every
+    // finished row clean, so no two boxes overlap.
+    for (let g = 0; g <= maxGen; g++) {
+      const row = rows[g];
+      row.sort((a, b) => positions[a.ids[0]].x - positions[b.ids[0]].x);
+      for (let i = 1; i < row.length; i++) {
+        const prev      = row[i - 1];
+        const prevRight = positions[prev.ids[prev.ids.length - 1]].x + NW + HG;
+        const curr      = row[i];
+        const delta     = prevRight - positions[curr.ids[0]].x;
+        if (delta <= 0) continue;
+        const visited = new Set();
+        const shift = id => {
+          if (visited.has(id) || !positions[id]) return;
+          visited.add(id);
+          positions[id].x += delta;
+          const sp = byId[id]?.spouse;
+          if (sp && genOf[sp] > g) shift(sp);
+          (childrenOf[id] || []).forEach(c => { if (genOf[c] > g) shift(c); });
+        };
+        curr.ids.forEach(shift);
+      }
     }
   } else {
     // Ancestors mode and full-tree: 10 bidirectional passes with plain overlap
@@ -2893,6 +2937,7 @@ async function onAddFormSubmit(e) {
     rerenderCurrentView(relatedPerson?.id ?? newId);
     if (!state.importMode) {
       showToast(`${fields.firstName} added!`, 'success');
+      trackTreeEvent('person-added', state.sheetId);
       syncFromSheetQuietly(relatedPerson?.id ?? newId, 2000);
     }
   } catch (err) {
@@ -3075,6 +3120,7 @@ async function onEditFormSubmit(e) {
     rerenderCurrentView(id);
     if (!state.importMode) {
       showToast('Saved!', 'success');
+      trackTreeEvent('person-edited', state.sheetId);
       syncFromSheetQuietly(id);
     }
   } catch (err) {
