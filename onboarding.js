@@ -375,14 +375,18 @@ function guideBack() {
 async function checkSheet(id) {
   const url = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(id)}/gviz/tq?tqx=out:csv&gid=0`;
   let text;
+  // reason: 'private' (exists, not shared with a link: Google sends a sign-in
+  // page, which the browser blocks), 'notFound' (wrong link, or deleted),
+  // 'offline' (no internet)
   try {
     const resp = await fetch(url);
-    if (!resp.ok) return { problem: 'notShared' };
+    if (resp.status === 404) return { problem: 'notShared', reason: 'notFound' };
+    if (!resp.ok) return { problem: 'notShared', reason: 'private' };
     text = await resp.text();
   } catch {
-    return { problem: 'notShared' }; // private sheets redirect to a Google sign-in page, which the browser blocks
+    return { problem: 'notShared', reason: navigator.onLine === false ? 'offline' : 'private' };
   }
-  if (/^\s*</.test(text)) return { problem: 'notShared' };
+  if (/^\s*</.test(text)) return { problem: 'notShared', reason: 'private' };
   const rows = splitCSVRows(text);
   const titles = (rows[0] || []).map(c => String(c).trim());
   // The app reads columns by position, so only check the order loosely:
@@ -551,13 +555,21 @@ async function showTreeLoadProblem(id) {
   const result = await checkSheet(id);
   if (result.ok) {
     guideError(`<strong>We couldn't open this family tree</strong>, but the sheet looks fine now. Tap <strong>Open my family tree</strong> to try again.`);
+  } else if (result.problem === 'notShared' && result.reason === 'notFound') {
+    guideError(`<strong>We couldn't find this family tree.</strong> The link may be incomplete, or the sheet was deleted.
+      Ask the person who sent it to open the tree and send you the link again from <strong>🔗 Share</strong>.`);
+  } else if (result.problem === 'notShared' && result.reason === 'offline') {
+    guideError(`<strong>You seem to be offline.</strong> Check your internet connection, then tap <strong>Open my family tree</strong> to try again.`);
   } else if (result.problem === 'notShared') {
-    guideError(`<strong>We couldn't open this family tree.</strong> Either it isn't shared with a link yet, it was deleted, or the link is incomplete.
+    // Behind the dialog: the owner's "share it with a link" fix
+    guideError(`<strong>This family tree is private.</strong>
       <ul class="guide-problem-list">
-        <li><strong>Is it your sheet?</strong> Tap <em>Fix it for me</em> below to share it.</li>
-        <li><strong>Did someone send it to you?</strong> Ask them to open the tree and send you the link from <strong>🔗 Share</strong>.</li>
+        <li><strong>Is it your sheet?</strong> Tap <em>Fix it for me</em> below to share it with a link.</li>
+        <li><strong>Did someone send it to you?</strong> <button type="button" class="link-btn" data-action="ask-access" data-id="${esc(id)}">Ask the owner for access</button>.</li>
       </ul>
       ${notSharedFix(id)}`);
+    openNoAccessDialog(id);
+    return;
   } else {
     guideError(SHEET_PROBLEMS[result.problem]({ ...result, id }));
   }
@@ -623,5 +635,69 @@ document.addEventListener('DOMContentLoaded', () => {
   $('guide-body').addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' || !e.target.matches('.guide-connect input')) return;
     ($('guide-create-btn') || $('guide-connect-btn'))?.click();
+  });
+});
+
+// ── Private sheet: "Ask the owner for access" dialog ─────────────────
+// Shown only when a specific tree was asked for (a link, My trees, the last
+// tree) and its sheet exists but isn't shared with this visitor. Google's own
+// "Request access" page emails the owner, so the app needs nothing else.
+let noAccessId = null;
+
+function openNoAccessDialog(id) {
+  noAccessId = id;
+  $('no-access-request-btn').href = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(id)}/edit?usp=sharing`;
+  $('no-access-error').classList.add('hidden');
+  $('no-access-modal').classList.remove('hidden');
+  window.ftTrack?.('private-tree-dialog');
+}
+
+function closeNoAccessDialog() { $('no-access-modal').classList.add('hidden'); }
+
+// "I have access now": sign in, confirm the sheet in Google's picker (needed
+// once, so the app may read a sheet shared with this account), then open it.
+async function openWithGrantedAccess() {
+  const btn = $('no-access-open-btn');
+  const errEl = $('no-access-error');
+  const id = noAccessId;
+  errEl.classList.add('hidden');
+  useBuiltInSignIn();
+  try {
+    const token = await requestGoogleToken();
+    let access = await withBusy(btn, 'Checking…', () => driveCanEdit(token, id));
+    if (!access.found) {
+      showToast('Google will ask you to confirm this family tree. Tap it, then tap Select.', '');
+      const picked = await pickSheetWithGoogle(token, id);
+      if (!picked) return;
+      access = await driveCanEdit(token, id);
+    }
+    if (!access.found) {
+      errEl.innerHTML = `${esc(state.googleEmail || 'This Google account')} doesn't have access yet. Ask the owner first (step 1), or ` +
+        `<button type="button" class="link-btn" id="no-access-other-account">sign in with another account</button>.`;
+      errEl.classList.remove('hidden');
+      return;
+    }
+    addShortcutToTreesFolder(token, id, access.name).catch(() => {});
+    closeNoAccessDialog();
+    await openCheckedSheet(id, { canEdit: access.canEdit });
+  } catch (err) {
+    errEl.textContent = err.message;
+    errEl.classList.remove('hidden');
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  $('no-access-close-btn').addEventListener('click', () => { closeNoAccessDialog(); clearGuide(); showWelcomeScreen(); });
+  $('no-access-owner-btn').addEventListener('click', closeNoAccessDialog); // the guide behind it has "Fix it for me"
+  $('no-access-open-btn').addEventListener('click', openWithGrantedAccess);
+  $('no-access-error').addEventListener('click', async (e) => {
+    if (!e.target.closest('#no-access-other-account')) return;
+    try { await requestGoogleToken({ chooseAccount: true }); openWithGrantedAccess(); }
+    catch (err) { showToast(err.message, 'error'); }
+  });
+  // "Ask the owner for access" link in the guide behind the dialog
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-action="ask-access"]');
+    if (b) openNoAccessDialog(b.dataset.id);
   });
 });

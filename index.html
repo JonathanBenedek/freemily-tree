@@ -425,6 +425,39 @@
     <div id="detail-comments" class="detail-comments"></div>
   </div>
 
+  <!-- ===== NO ACCESS MODAL (private sheet) ===== -->
+  <div id="no-access-modal" class="modal-backdrop hidden" data-nosnippet>
+    <div class="modal no-access-modal" role="dialog" aria-labelledby="no-access-title">
+      <div class="modal-header">
+        <h2 id="no-access-title">🔒 This family tree is private</h2>
+        <button class="modal-close" id="no-access-close-btn" aria-label="Close">✕</button>
+      </div>
+      <div class="no-access-body">
+        <p>The Google Sheet behind this tree isn't shared with you, so we can't show it. Only its owner can let you in.</p>
+
+        <div class="no-access-step">
+          <span class="no-access-num">1</span>
+          <div>
+            <a id="no-access-request-btn" class="btn btn-primary" target="_blank" rel="noopener">Ask the owner for access ↗</a>
+            <p class="share-hint">Google opens the sheet's page. Tap <strong>Request access</strong> there (sign in to Google if it asks). The owner gets an email from Google and can say yes with one tap.</p>
+          </div>
+        </div>
+
+        <div class="no-access-step">
+          <span class="no-access-num">2</span>
+          <div>
+            <button type="button" id="no-access-open-btn" class="btn btn-secondary">I have access now: open the tree</button>
+            <p class="share-hint">Once the owner says yes, come back and tap this. Sign in with the Google account you asked from.</p>
+          </div>
+        </div>
+
+        <p id="no-access-error" class="error-msg hidden"></p>
+
+        <p class="share-hint no-access-owner">Is this your own sheet? <button type="button" id="no-access-owner-btn" class="link-btn">Share it with a link</button> so your family can see it.</p>
+      </div>
+    </div>
+  </div>
+
   <!-- ===== SETUP HELP MODAL ===== -->
   <div id="help-modal" class="modal-backdrop hidden" data-nosnippet>
     <div class="modal modal-wide">

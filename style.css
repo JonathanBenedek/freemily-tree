@@ -1442,3 +1442,18 @@ body.request-mode .request-only { display: block; }
 @media (hover: none) and (pointer: coarse) {
   #zoom-in-btn, #zoom-out-btn { display: none; }
 }
+
+/* ===== NO ACCESS (private sheet) DIALOG ===== */
+.no-access-body { padding: 0 24px 24px; font-size: 14px; line-height: 1.55; color: var(--text2); }
+.no-access-body > p:first-child { margin-bottom: 18px; }
+.no-access-step { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 16px; }
+.no-access-step > div { flex: 1; min-width: 0; }
+.no-access-step .btn { display: block; width: 100%; text-align: center; text-decoration: none; margin-top: 0; }
+.no-access-num {
+  flex: none; width: 26px; height: 26px; margin-top: 8px; border-radius: 50%;
+  background: var(--surface2); color: var(--text2); font-weight: 700; font-size: 13px;
+  display: flex; align-items: center; justify-content: center;
+}
+.no-access-body .error-msg { margin: 0 0 12px; }
+.no-access-owner { border-top: 1px solid var(--border); padding-top: 12px; margin-top: 4px; }
+.no-access-owner .link-btn { font-size: 13px; padding: 0; }
