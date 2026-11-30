@@ -698,10 +698,7 @@ function findPersonByParam(value) {
   const byId = state.people.find(p => String(p.id) === v);
   if (byId) return byId;
   // Name search (same logic as autocomplete)
-  const lower = v.toLowerCase();
-  return state.people.find(p =>
-    `${p.firstName} ${p.lastName || ''}`.toLowerCase().includes(lower)
-  ) || null;
+  return fuzzyFindPeople(v, state.people, 1)[0]?.person || null;
 }
 
 function restorePersonFocus(personId, mode) {
@@ -3613,6 +3610,111 @@ function onImportFileChange(e) {
 let searchMode = 'one';
 const pair = { a: null, b: null };
 
+// ── Fuzzy name matching ──────────────────────────────────────────────
+// Finds people even with typos, missing letters, accents or words in any
+// order: "avrahm solomn", "solomon richard", "bozi" → Bözi, "itzhak" → Yitzhak.
+// Each typed word must match some word of the name; better matches rank first.
+const NAME_MARKS = /[̀-ͯ]/g;
+// Lower-case, accents removed, one character per character (so positions line
+// up with the original name for highlighting).
+const foldName = s => s.split('').map(c => (c.normalize('NFD').replace(NAME_MARKS, '').toLowerCase()[0] ?? c)).join('');
+
+// Edit distance with swapped letters counting as one edit ("rihcard" = 1)
+function nameEditDistance(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let prev2 = null, prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    let rowMin = i;
+    for (let j = 1; j <= b.length; j++) {
+      let v = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (prev2 && i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, prev2[j - 2] + 1);
+      cur[j] = v;
+      rowMin = Math.min(rowMin, v);
+    }
+    if (rowMin > max) return max + 1;
+    prev2 = prev; prev = cur;
+  }
+  return prev[b.length];
+}
+
+// How well one typed word matches one word of a name: { score, len } or null.
+// len = how many letters of the name word to highlight.
+function matchNameWord(token, word) {
+  if (word === token)          return { score: 100, start: 0, len: word.length };
+  if (word.startsWith(token))  return { score: 85 - Math.min(10, word.length - token.length), start: 0, len: token.length };
+  const at = word.indexOf(token);
+  if (at > 0 && token.length >= 2) return { score: 60, start: at, len: token.length };
+  if (token.length < 3) return null;
+  const max = token.length <= 4 ? 1 : 2;
+  // Apostrophes, dashes and dots don't count as typos ("bozi" finds Bez'i)
+  const bare = word.replace(/['’`.\-]/g, '');
+  if (bare !== word) {
+    const m = matchNameWord(token.replace(/['’`.\-]/g, ''), bare);
+    if (m) return { score: m.score, start: 0, len: word.length };
+  }
+  // Typo in the whole word, or in the start of a longer word (still typing)
+  let best = nameEditDistance(token, word, max);
+  let len = word.length;
+  for (const n of [token.length - 1, token.length, token.length + 1]) {
+    if (n < 2 || n >= word.length) continue;
+    const d = nameEditDistance(token, word.slice(0, n), max);
+    if (d < best) { best = d; len = n; }
+  }
+  if (best <= max) return { score: 50 - best * 12, start: 0, len };
+  return null;
+}
+
+// people → [{ person, full, marks: [[start, end], …] }], best first
+function fuzzyFindPeople(query, people = state.people, limit = 10) {
+  const tokens = foldName(query.trim()).split(/\s+/).filter(Boolean);
+  if (!tokens.length) return [];
+  const fullQuery = tokens.join(' ');
+  const results = [];
+  for (const person of people) {
+    const full = `${person.firstName || ''} ${person.lastName || ''}`.trim();
+    if (!full) continue;
+    const folded = foldName(full);
+    // Words of the name with their positions
+    const words = [];
+    folded.replace(/\S+/g, (w, at) => { words.push({ w, at }); return w; });
+    let score = 0;
+    const marks = [];
+    const usedWords = new Set();
+    let ok = true;
+    for (const t of tokens) {
+      let best = null, bestIdx = -1;
+      words.forEach((wd, i) => {
+        const m = matchNameWord(t, wd.w);
+        if (m && (!best || m.score > best.score || (m.score === best.score && usedWords.has(bestIdx) && !usedWords.has(i)))) { best = m; bestIdx = i; }
+      });
+      if (!best) { ok = false; break; }
+      usedWords.add(bestIdx);
+      score += best.score;
+      marks.push([words[bestIdx].at + best.start, words[bestIdx].at + best.start + best.len]);
+    }
+    if (!ok) continue;
+    // The whole typed text appears as-is (old behaviour): rank it highest
+    const exactAt = folded.indexOf(fullQuery);
+    if (exactAt >= 0) { score += 50; marks.length = 0; marks.push([exactAt, exactAt + fullQuery.length]); }
+    results.push({ person, full, marks, score });
+  }
+  results.sort((a, b) => b.score - a.score || a.full.length - b.full.length || numericCompare(a.person.id, b.person.id));
+  return results.slice(0, limit);
+}
+
+// The name with the matched letters wrapped in <mark>
+function highlightName(full, marks) {
+  const sorted = [...marks].sort((a, b) => a[0] - b[0]);
+  let html = '', pos = 0;
+  for (const [s, e] of sorted) {
+    if (s < pos) continue;
+    html += escHtml(full.slice(pos, s)) + `<mark>${escHtml(full.slice(s, e))}</mark>`;
+    pos = e;
+  }
+  return html + escHtml(full.slice(pos));
+}
+
 // Name search with a dropdown: type, pick with the mouse or ↑ ↓ Enter.
 function attachPersonPicker(input, dropdown, onPick) {
   let active = -1;
@@ -3623,22 +3725,13 @@ function attachPersonPicker(input, dropdown, onPick) {
     const q = input.value.trim().toLowerCase();
     active = -1;
     if (!q) return close();
-    const matches = state.people.filter(p => `${p.firstName} ${p.lastName || ''}`.toLowerCase().includes(q)).slice(0, 10);
+    const matches = fuzzyFindPeople(q);
     if (!matches.length) return close();
     dropdown.innerHTML = '';
-    matches.forEach(p => {
+    matches.forEach(({ person: p, full, marks }) => {
       const btn = document.createElement('button');
       btn.className = 'search-item';
-      const full  = `${p.firstName} ${p.lastName || ''}`.trim();
-      const start = full.toLowerCase().indexOf(q);
-      if (start >= 0) {
-        btn.innerHTML =
-          escHtml(full.slice(0, start)) +
-          `<mark>${escHtml(full.slice(start, start + q.length))}</mark>` +
-          escHtml(full.slice(start + q.length));
-      } else {
-        btn.textContent = full;
-      }
+      btn.innerHTML = highlightName(full, marks);
       btn.addEventListener('mousedown', (e) => { e.preventDefault(); close(); onPick(p); });
       dropdown.appendChild(btn);
     });
@@ -3748,26 +3841,13 @@ function initSearch() {
     p2input.addEventListener('input', () => {
       const q = p2input.value.trim().toLowerCase();
       if (!q) { p2dropdown.classList.add('hidden'); return; }
-      const matches = state.people.filter(p => {
-        const full = `${p.firstName} ${p.lastName || ''}`.toLowerCase();
-        return full.includes(q);
-      }).slice(0, 10);
+      const matches = fuzzyFindPeople(q);
       if (!matches.length) { p2dropdown.classList.add('hidden'); return; }
       p2dropdown.innerHTML = '';
-      matches.forEach(p => {
+      matches.forEach(({ person: p, full, marks }) => {
         const btn  = document.createElement('button');
         btn.className = 'search-item';
-        const full  = `${p.firstName} ${p.lastName || ''}`.trim();
-        const lower = full.toLowerCase();
-        const start = lower.indexOf(q);
-        if (start >= 0) {
-          btn.innerHTML =
-            escHtml(full.slice(0, start)) +
-            `<mark>${escHtml(full.slice(start, start + q.length))}</mark>` +
-            escHtml(full.slice(start + q.length));
-        } else {
-          btn.textContent = full;
-        }
+        btn.innerHTML = highlightName(full, marks);
         btn.addEventListener('mousedown', (e) => {
           e.preventDefault();
           $('form-parent2-id').value     = p.id;

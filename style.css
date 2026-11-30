@@ -1436,3 +1436,9 @@ body.request-mode .request-only { display: block; }
 .share-check { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--text2); cursor: pointer; }
 .share-check input { width: auto; margin: 0; }
 #share-requests .share-section { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--border); }
+
+/* Touch screens (phones, tablets): zoom is a pinch, so hide + and −.
+   The ⌂ button stays, to jump back to the whole view. */
+@media (hover: none) and (pointer: coarse) {
+  #zoom-in-btn, #zoom-out-btn { display: none; }
+}
