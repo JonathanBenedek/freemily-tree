@@ -1457,3 +1457,142 @@ body.request-mode .request-only { display: block; }
 .no-access-body .error-msg { margin: 0 0 12px; }
 .no-access-owner { border-top: 1px solid var(--border); padding-top: 12px; margin-top: 4px; }
 .no-access-owner .link-btn { font-size: 13px; padding: 0; }
+
+/* ⓘ Details button on each person */
+.info-btn-group { cursor: pointer; }
+.info-btn-circle { fill: #c8b8a2; transition: fill 0.15s; }
+.info-btn-group:hover .info-btn-circle { fill: var(--accent); }
+.info-btn-label {
+  font-size: 12px; font-weight: 700; font-style: italic; font-family: Georgia, serif; fill: var(--text2);
+  dominant-baseline: middle; text-anchor: middle; pointer-events: none;
+}
+.info-btn-group:hover .info-btn-label { fill: white; }
+
+/* ✕ on the Settings screen */
+.setup-card { position: relative; }
+.setup-close { position: absolute; top: 16px; right: 16px; width: 32px; height: 32px; font-size: 14px; }
+
+/* Add dialog: spouse and children in the same go */
+body.request-mode .no-request { display: none; }
+.form-family { border-top: 1px solid var(--border); margin-top: 4px; padding-top: 14px; }
+.form-family-block { margin-bottom: 14px; }
+.form-family-title { font-size: 13px; font-weight: 700; color: var(--text2); margin-bottom: 8px; }
+.form-family .form-group { margin-bottom: 8px; }
+.form-kid-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.form-kid-row input { flex: 1; min-width: 0; }
+.form-kid-remove {
+  flex: none; width: 28px; height: 28px; border: none; border-radius: 50%;
+  background: var(--surface2); color: var(--text2); cursor: pointer; font-size: 12px;
+}
+.form-kid-remove:hover { background: var(--border); }
+.form-add-kid { font-size: 13px; padding: 2px 0; }
+.form-check-list label {
+  display: flex; gap: 8px; align-items: center; font-size: 14px; font-weight: 400;
+  text-transform: none; letter-spacing: 0; color: var(--text); margin-bottom: 6px; cursor: pointer;
+}
+.form-check-list input { width: auto; margin: 0; }
+
+/* ===== PHONE IN LANDSCAPE: toolbar on the left =====
+   A phone on its side has little height, so the toolbar becomes a column on
+   the left and the tree gets the full height. */
+@media (orientation: landscape) and (max-height: 500px) {
+  :root { --side-w: 210px; }
+  #tree-screen .navbar {
+    top: 0; bottom: 0; left: 0; right: auto;
+    width: calc(var(--side-w) + env(safe-area-inset-left));
+    min-height: 0;
+    flex-direction: column; align-items: stretch; justify-content: flex-start; flex-wrap: nowrap;
+    gap: 8px;
+    padding: max(10px, env(safe-area-inset-top)) 10px 10px max(10px, env(safe-area-inset-left));
+    border-bottom: none; border-right: 1px solid var(--border);
+    box-shadow: 1px 0 4px rgba(0,0,0,0.06);
+  }
+  #tree-screen .tree-switcher-btn { max-width: 100%; width: 100%; }
+  #tree-screen .search-container { flex: none; max-width: none; margin: 0; }
+  #tree-screen .search-two { flex-direction: column; }
+  #tree-screen .search-container.two { align-items: flex-start; }
+  #tree-screen .nav-actions { flex-direction: column; flex-wrap: nowrap; }
+  #tree-screen .nav-actions .btn { width: 100%; text-align: left; white-space: normal; }
+  /* The menu opens beside the toolbar, using the screen's full height */
+  #tree-screen .tree-menu {
+    position: fixed; top: 8px; left: calc(var(--side-w) + env(safe-area-inset-left) + 8px);
+    max-height: calc(100vh - 16px);
+  }
+  #tree-screen .mode-bar { top: 0; left: calc(var(--side-w) + env(safe-area-inset-left)); }
+  #tree-screen #tree-container { margin-top: 0; margin-left: calc(var(--side-w) + env(safe-area-inset-left)); }
+  #tree-screen.mode-active #tree-container { margin-top: var(--mode-h, 38px); }
+  .detail-panel { top: 12px; left: calc(var(--side-w) + env(safe-area-inset-left) + 12px); }
+}
+
+/* ===== TOP BAR: one line ===== */
+#tree-screen .navbar { flex-wrap: nowrap; }
+#tree-screen .nav-actions { flex-wrap: nowrap; align-items: center; flex: none; }
+.tree-switcher { flex: none; }
+.tree-switcher-caret { font-size: 16px; opacity: 0.8; margin-left: 2px; }
+.btn-icon {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 34px; height: 32px; padding: 0;
+}
+.btn-icon svg { width: 18px; height: 18px; }
+.btn-signin { white-space: nowrap; }
+.btn-signin .label-short { display: none; }
+.search-container { min-width: 0; }
+@media (max-width: 600px) {
+  #tree-screen .navbar { gap: 4px; padding-left: max(8px, env(safe-area-inset-left)); padding-right: max(8px, env(safe-area-inset-right)); }
+  /* Line 1: tree button … Share, Refresh, Sign in. Line 2: search and 👥 */
+  #tree-screen .navbar { flex-wrap: wrap; row-gap: 6px; }
+  .tree-switcher-btn { max-width: 52vw; gap: 4px; }
+  #tree-screen .nav-actions { margin-left: auto; }
+  #tree-screen .search-container { order: 10; flex: 1 1 100%; max-width: none; margin: 0; }
+  #tree-screen .nav-actions { gap: 4px; }
+  .btn-icon { width: 32px; }
+  .btn-signin .label-full { display: none; }
+  .btn-signin .label-short { display: inline; }
+  .btn-signin { padding: 5px 8px; }
+}
+/* Phone on its side: the toolbar column keeps the icons in a row */
+@media (orientation: landscape) and (max-height: 500px) {
+  /* One per line: tree list, search + 👥, Share, Refresh, Sign in */
+  #tree-screen .nav-actions { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 8px; }
+  #tree-screen .nav-actions .btn,
+  #tree-screen .nav-actions .btn-icon { width: 100%; flex: none; }
+  .btn-signin .label-full { display: inline; }
+  .btn-signin .label-short { display: none; }
+}
+
+/* Every control in the top bar has the same height */
+#tree-screen .navbar { --bar-h: 36px; align-items: center; }
+#tree-screen .tree-switcher-btn,
+#tree-screen .nav-actions .btn,
+#tree-screen .search-input,
+#tree-screen .search-mode-btn {
+  box-sizing: border-box;
+  height: var(--bar-h);
+  margin-top: 0; margin-bottom: 0;
+}
+#tree-screen .tree-switcher-btn { padding-top: 0; padding-bottom: 0; }
+#tree-screen .nav-actions .btn { display: inline-flex; align-items: center; justify-content: center; padding-top: 0; padding-bottom: 0; line-height: 1; }
+#tree-screen .btn-icon { width: var(--bar-h); }
+#tree-screen .search-mode-btn { width: var(--bar-h); }
+#tree-screen .search-input { padding-top: 0; padding-bottom: 0; }
+
+@media (orientation: landscape) and (max-height: 500px) {
+  #tree-screen .navbar { align-items: stretch; }
+  #tree-screen .tree-switcher { width: 100%; }
+  #tree-screen .tree-switcher-btn { width: 100%; justify-content: space-between; }
+  #tree-screen .nav-actions { width: 100%; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  :root { --side-w: 150px; }
+  /* 👥 gets its own line under the search box */
+  #tree-screen .search-container { flex-direction: column; align-items: stretch; gap: 8px; }
+  #tree-screen .search-container .search-one,
+  #tree-screen .search-container .search-two { width: 100%; }
+  #tree-screen .search-mode-btn { width: 100%; }
+  #tree-screen .tree-switcher-btn { font-size: 14px; padding-left: 8px; padding-right: 6px; }
+  #tree-screen .nav-actions .btn-signin { font-size: 12px; padding-left: 4px; padding-right: 4px; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  /* No zoom buttons (+, − and ⌂) on a phone on its side: pinch to zoom */
+  #zoom-controls { display: none; }
+}

@@ -82,6 +82,7 @@
   <!-- ===== SETUP SCREEN ===== -->
   <div id="setup-screen" class="screen" data-nosnippet>
     <div class="setup-card">
+      <button type="button" class="modal-close setup-close" id="setup-close-btn" aria-label="Close settings" title="Close">✕</button>
       <div class="setup-logo">🌳</div>
       <h1>Freemily Tree</h1>
       <p class="setup-subtitle">Connect your Google Sheet to visualize and manage your family tree</p>
@@ -141,8 +142,8 @@
   <div id="tree-screen" class="screen">
     <nav class="navbar">
       <div class="tree-switcher">
-        <button type="button" id="tree-switcher-btn" class="tree-switcher-btn" aria-haspopup="menu" aria-expanded="false" title="Switch family tree">
-          <span class="tree-switcher-icon">🌳</span><span id="tree-switcher-name" class="tree-switcher-name">Family Tree</span><span class="tree-switcher-caret">▾</span>
+        <button type="button" id="tree-switcher-btn" class="tree-switcher-btn" aria-haspopup="menu" aria-expanded="false" title="My trees, How to and Settings">
+          <span class="tree-switcher-icon" aria-hidden="true">🌳</span><span id="tree-switcher-name" class="tree-switcher-name">Family Tree</span><span class="tree-switcher-caret">▾</span>
         </button>
         <div id="tree-menu" class="tree-menu hidden" role="menu"></div>
       </div>
@@ -166,11 +167,13 @@
         <button type="button" id="search-mode-btn" class="search-mode-btn" aria-pressed="false" title="How are two people connected?" aria-label="How are two people connected?">👥</button>
       </div>
       <div class="nav-actions">
-        <button id="share-btn" class="btn btn-sm btn-share">🔗 Share</button>
-        <button id="signin-btn" class="btn btn-sm hidden">Sign in with Google</button>
-        <button id="refresh-btn" class="btn btn-sm">↻ Refresh</button>
-        <button id="howto-btn" class="btn btn-sm">❓ How to</button>
-        <button id="change-sheet-btn" class="btn btn-sm">⚙ Settings</button>
+        <button id="share-btn" class="btn btn-sm btn-share btn-icon" title="Share" aria-label="Share">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/><line x1="15.4" y1="6.5" x2="8.6" y2="10.5"/></svg>
+        </button>
+        <button id="refresh-btn" class="btn btn-sm btn-icon" title="Refresh: load the latest from the sheet" aria-label="Refresh">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+        </button>
+        <button id="signin-btn" class="btn btn-sm btn-signin hidden">Sign in with Google</button>
       </div>
     </nav>
 
@@ -295,6 +298,30 @@
           <textarea id="form-comments" rows="2" placeholder="Birth year, notes…" enterkeyhint="done"></textarea>
         </div>
 
+        <!-- Add a spouse and children in the same go (editors only) -->
+        <div id="form-family" class="form-family no-request">
+          <div id="form-existing-kids" class="form-family-block hidden">
+            <div class="form-family-title">👶 Also the parent of</div>
+            <div id="form-existing-kids-list" class="form-check-list"></div>
+          </div>
+          <div id="form-spouse-block" class="form-family-block">
+            <div class="form-family-title">💑 Spouse <span class="optional">(optional)</span></div>
+            <div class="form-row">
+              <div class="form-group">
+                <input type="text" id="form-spouse-first" placeholder="First name" aria-label="Spouse's first name" enterkeyhint="done" />
+              </div>
+              <div class="form-group">
+                <input type="text" id="form-spouse-last" placeholder="Last name" aria-label="Spouse's last name" enterkeyhint="done" />
+              </div>
+            </div>
+          </div>
+          <div id="form-kids-block" class="form-family-block">
+            <div class="form-family-title">👶 Children <span class="optional">(optional)</span></div>
+            <div id="form-kids-list"></div>
+            <button type="button" id="form-add-kid-btn" class="link-btn form-add-kid">+ Add a child</button>
+          </div>
+        </div>
+
         <div class="form-group request-only">
           <label for="form-note">Note to the admin <span class="optional">(optional)</span></label>
           <textarea id="form-note" rows="2" maxlength="500" placeholder="How do you know? Anything they should check…"></textarea>
@@ -414,6 +441,7 @@
     <button id="ctx-add-child" class="ctx-item">👶 Add Child</button>
     <button id="ctx-add-spouse" class="ctx-item">💑 Add Spouse</button>
     <button id="ctx-add-parent" class="ctx-item">👴 Add Parent</button>
+    <button id="ctx-link-parent" class="ctx-item" style="display:none"></button>
   </div>
 
   <!-- ===== PERSON DETAIL PANEL ===== -->

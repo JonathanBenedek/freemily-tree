@@ -75,6 +75,7 @@ const contextMenu  = $('context-menu');
 const ctxAddChild  = $('ctx-add-child');
 const ctxAddSpouse = $('ctx-add-spouse');
 const ctxAddParent = $('ctx-add-parent');
+const ctxLinkParent = $('ctx-link-parent');
 
 const detailPanel  = $('detail-panel');
 const detailAvatar = $('detail-avatar');
@@ -113,7 +114,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Navbar events
   $('refresh-btn').addEventListener('click', () => { resetToFullTree(); loadTree(state.sheetId); });
-  $('change-sheet-btn').addEventListener('click', showSetupScreen);
+  $('setup-close-btn').addEventListener('click', closeSetupScreen);
   $('back-to-full-btn').addEventListener('click', resetToFullTree);
   $('other-way-btn').addEventListener('click', showOtherConnection);
 
@@ -150,6 +151,8 @@ document.addEventListener('DOMContentLoaded', () => {
   ctxAddChild.addEventListener('click',  () => { const t = ctxTarget; hideContextMenu(); openAddModal('child',  t); });
   ctxAddSpouse.addEventListener('click', () => { const t = ctxTarget; hideContextMenu(); openAddModal('spouse', t); });
   ctxAddParent.addEventListener('click', () => { const t = ctxTarget; hideContextMenu(); openAddModal('parent', t); });
+  $('form-add-kid-btn').addEventListener('click', addKidRow);
+  ctxLinkParent.addEventListener('click', () => { const t = ctxTarget, pid = ctxLinkParent.dataset.parentId; hideContextMenu(); linkSecondParent(t, pid); });
   document.addEventListener('click', hideContextMenu);
 
   // Detail panel close
@@ -355,6 +358,9 @@ function renderTreeMenu() {
     <div class="tree-menu-sep"></div>
     <button type="button" class="tree-menu-item tree-menu-action" data-menu="new" role="menuitem"><span class="tree-menu-check">＋</span>Create a new tree</button>
     <button type="button" class="tree-menu-item tree-menu-action" data-menu="open" role="menuitem"><span class="tree-menu-check">📂</span>Open another tree</button>
+    <div class="tree-menu-sep"></div>
+    <button type="button" class="tree-menu-item tree-menu-action" data-menu="howto" role="menuitem"><span class="tree-menu-check">❓</span>How to</button>
+    <button type="button" class="tree-menu-item tree-menu-action" data-menu="settings" role="menuitem"><span class="tree-menu-check">⚙</span>Settings</button>
     ${state.googleAccessToken || state.rememberedEmail ? `
       <div class="tree-menu-sep"></div>
       <div class="tree-menu-account">${state.googleAccessToken && state.googleEmail ? `Signed in as ${esc(state.googleEmail)}` : `Last signed in as ${esc(state.rememberedEmail)}`}</div>
@@ -566,6 +572,8 @@ function initTreeSwitcher() {
     if (action.dataset.menu === 'new')  openGuide({ returnTo: 'tree', answers: { start: 'new' }, pos: 1 });
     if (action.dataset.menu === 'open') openGuide({ returnTo: 'tree', answers: { start: 'own' }, pos: 1 });
     if (action.dataset.menu === 'switch-account') signInWithAnotherAccount();
+    if (action.dataset.menu === 'howto') openGuide({ returnTo: state.treeOpen ? 'tree' : 'welcome' });
+    if (action.dataset.menu === 'settings') showSetupScreen();
   });
   document.addEventListener('click', () => toggleTreeMenu(false));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') toggleTreeMenu(false); });
@@ -599,6 +607,12 @@ function showSetupScreen() {
   clientIdInput.value     = state.googleClientId;
   allowedEmailInput.value = state.allowedEmail;
   hideError(setupError);
+}
+
+// ✕ on Settings: back to the tree, or to the home screen if no tree is open
+function closeSetupScreen() {
+  showTreeScreen();
+  if (!state.treeOpen) showWelcomeScreen();
 }
 
 function showTreeScreen() {
@@ -976,13 +990,19 @@ function updateSignInBtn() {
   }
   btn.classList.remove('hidden');
   const again = !state.googleAccessToken && state.rememberedEmail ? `Continue as ${rememberedName()}` : '';
+  // Full label, and a short one for phones (the top bar is one line)
+  let full, short;
   if (!state.treeOpen) {
-    btn.textContent = state.googleAccessToken ? '✓ Signed in' : (again || 'Sign in');
+    full  = state.googleAccessToken ? '✓ Signed in' : (again || 'Sign in');
+    short = state.googleAccessToken ? '✓' : 'Sign in';
   } else {
-    btn.textContent = canEdit() ? '✓ Editing on'
+    full = canEdit() ? '✓ Editing on'
       : requestMode() ? 'Signed in · can suggest changes'
       : (state.googleAccessToken ? 'Signed in · view only' : (again ? `✏️ ${again}` : '✏️ Sign in to edit'));
+    short = canEdit() ? '✓ Editing' : state.googleAccessToken ? '✓ Signed in' : 'Sign in';
   }
+  btn.innerHTML = `<span class="label-full">${escHtml(full)}</span><span class="label-short">${escHtml(short)}</span>`;
+  btn.title = state.googleAccessToken ? `${full}. Tap to sign out.` : full;
   if (typeof updateHomePanel === 'function') updateHomePanel();
 }
 
@@ -2675,12 +2695,25 @@ function createPersonNode(person, x, y) {
     g.appendChild(meta);
   }
 
-  // Click to show detail panel
+  // Tapping the box itself does nothing (it used to open the details, which
+  // got in the way while moving around the tree). Details: the ⓘ button.
   g.addEventListener('click', (e) => {
     e.stopPropagation();
     hideContextMenu();
-    showDetail(person);
   });
+
+  // ⓘ Details — top edge, left of ▲
+  {
+    const ig = svgEl('g');
+    ig.setAttribute('transform', `translate(${NW - 37},13)`);
+    ig.setAttribute('class', 'info-btn-group');
+    const tip = svgEl('title'); tip.textContent = 'Details';
+    const ic = svgEl('circle'); ic.setAttribute('r', 10); ic.setAttribute('class', 'info-btn-circle');
+    const it = svgEl('text'); it.setAttribute('y', 1); it.setAttribute('class', 'info-btn-label'); it.textContent = 'i';
+    ig.append(tip, ic, it);
+    ig.addEventListener('click', e => { e.stopPropagation(); hideContextMenu(); showDetail(person); });
+    g.appendChild(ig);
+  }
 
   // ▲ Ancestors (top-right) / ▼ Descendants (bottom-right). Highlighted when
   // this person has parents / children that the current view doesn't show.
@@ -2756,13 +2789,29 @@ function showDetail(person) {
 // CONTEXT MENU
 // ===================================================================
 function showContextMenu(e, person) {
+  // Always the latest copy: the one the box was drawn with may be older
+  // (e.g. a parent was added since), which showed "Add Parent" wrongly.
+  person = state.people.find(p => String(p.id) === String(person.id)) || person;
   ctxTarget = person;
   e.preventDefault?.();
 
-  const hasSpouse    = !!person.spouse;
-  const parentCount  = (person.parent1 ? 1 : 0) + (person.parent2 ? 1 : 0);
-  ctxAddSpouse.style.display = hasSpouse    ? 'none' : 'block';
-  ctxAddParent.style.display = parentCount >= 2 ? 'none' : 'block';
+  const exists  = id => id && state.people.some(p => String(p.id) === String(id));
+  const parents = [person.parent1, person.parent2].filter(exists);
+  ctxAddSpouse.style.display = exists(person.spouse) ? 'none' : 'block';
+  ctxAddParent.style.display = parents.length >= 2 ? 'none' : 'block';
+
+  // One parent recorded, and that parent has a spouse: the tree draws the
+  // child under the couple, but the sheet only names one of them. Offer to
+  // record the spouse as the second parent (this happens when the child was
+  // added before the spouse).
+  const onlyParent = parents.length === 1 ? state.people.find(p => String(p.id) === String(parents[0])) : null;
+  const spouse = onlyParent && exists(onlyParent.spouse) && String(onlyParent.spouse) !== String(person.id)
+    ? state.people.find(p => String(p.id) === String(onlyParent.spouse)) : null;
+  ctxLinkParent.style.display = spouse && canEdit() ? 'block' : 'none';
+  if (spouse) {
+    ctxLinkParent.textContent = `🔗 ${`${spouse.firstName || ''} ${spouse.lastName || ''}`.trim()} is the other parent`;
+    ctxLinkParent.dataset.parentId = spouse.id;
+  }
 
   contextMenu.style.left = `${e.clientX}px`;
   contextMenu.style.top  = `${e.clientY}px`;
@@ -2890,7 +2939,70 @@ function openAddModal(relation, relatedPerson) {
     $('form-parent2-search').value = '';
   }
 
+  setupFamilyFields(relation, relatedPerson);
   addModal.classList.remove('hidden');
+}
+
+// ── Spouse and children in the same go ─────────────────────────────
+const personName = p => `${p.firstName || ''} ${p.lastName || ''}`.trim();
+const personExists = id => id && state.people.some(p => String(p.id) === String(id));
+
+function setupFamilyFields(relation, relatedPerson) {
+  $('form-spouse-first').value = '';
+  $('form-spouse-last').value  = '';
+  $('form-kids-list').innerHTML = '';
+  // No spouse fields when the new person IS the spouse, or is a parent who
+  // will be married to the child's other parent automatically.
+  const parentGetsSpouse = relation === 'parent' && relatedPerson &&
+    [relatedPerson.parent1, relatedPerson.parent2].some(personExists);
+  $('form-spouse-block').classList.toggle('hidden', relation === 'spouse' || !!parentGetsSpouse);
+  // No children fields for a new parent: their child is who you started from
+  $('form-kids-block').classList.toggle('hidden', relation === 'parent');
+  // New spouse: offer to make them the other parent of children who have
+  // only one parent recorded (the person they're marrying).
+  const kids = relation === 'spouse' && relatedPerson
+    ? state.people.filter(c => {
+        const ps = [c.parent1, c.parent2].filter(personExists).map(String);
+        return ps.length === 1 && ps[0] === String(relatedPerson.id);
+      })
+    : [];
+  $('form-existing-kids-list').innerHTML = kids.map(c =>
+    `<label><input type="checkbox" value="${escHtml(c.id)}" checked> ${escHtml(personName(c))}</label>`).join('');
+  $('form-existing-kids').classList.toggle('hidden', !kids.length);
+}
+
+function addKidRow() {
+  const row = document.createElement('div');
+  row.className = 'form-kid-row';
+  row.innerHTML = `
+    <input type="text" class="kid-first" placeholder="First name" aria-label="Child's first name" enterkeyhint="done" />
+    <input type="text" class="kid-last" placeholder="Last name" aria-label="Child's last name" enterkeyhint="done" />
+    <button type="button" class="form-kid-remove" aria-label="Remove this child" title="Remove">✕</button>`;
+  // Children usually share the family name: suggest the one typed above
+  row.querySelector('.kid-last').value = formLastName.value.trim();
+  row.querySelector('.form-kid-remove').addEventListener('click', () => row.remove());
+  $('form-kids-list').appendChild(row);
+  row.querySelector('.kid-first').focus();
+}
+
+function readFamilyFields(relation) {
+  const blank = { picture: '', comments: '' };
+  const spouseShown = !$('form-spouse-block').classList.contains('hidden');
+  const spouse = spouseShown
+    ? { ...blank, firstName: $('form-spouse-first').value.trim(), lastName: $('form-spouse-last').value.trim() }
+    : null;
+  if (spouse && !spouse.firstName && spouse.lastName) return { error: "Please add the spouse's first name." };
+  const kids = [];
+  if (relation !== 'parent') {
+    for (const row of $('form-kids-list').querySelectorAll('.form-kid-row')) {
+      const firstName = row.querySelector('.kid-first').value.trim();
+      const lastName  = row.querySelector('.kid-last').value.trim();
+      if (!firstName && lastName && lastName !== formLastName.value.trim()) return { error: "Please add each child's first name." };
+      if (firstName) kids.push({ ...blank, firstName, lastName });
+    }
+  }
+  const linkKids = [...$('form-existing-kids-list').querySelectorAll('input:checked')].map(i => i.value);
+  return { spouse: spouse?.firstName ? spouse : null, kids, linkKids };
 }
 
 function hideAddModal() {
@@ -2915,6 +3027,8 @@ async function onAddFormSubmit(e) {
     showError(formError, 'First name is required.');
     return;
   }
+  const family = requestMode() ? { spouse: null, kids: [], linkKids: [] } : readFamilyFields(relation);
+  if (family.error) { showError(formError, family.error); return; }
 
   if (requestMode()) {
     const req = buildRequest({ kind: 'add', relation, relatedTo: relatedId, parent2: parent2Id, newPerson: fields, note: $('form-note').value });
@@ -2928,17 +3042,45 @@ async function onAddFormSubmit(e) {
   btn.disabled    = true;
   btn.textContent = 'Saving…';
 
+  let saved = false, anchor = null;
   try {
     const { newId, relatedPerson } = await addPersonWithRelations(fields, relation, relatedId, parent2Id);
+    saved = true;
+    anchor = relatedPerson?.id ?? newId;
+    // Spouse and children typed in the same form
+    let spouseId = relation === 'spouse' ? relatedId : '';
+    let extra = 0;
+    if (family.spouse) {
+      btn.textContent = 'Saving spouse…';
+      spouseId = (await addPersonWithRelations(family.spouse, 'spouse', newId)).newId;
+      extra++;
+    }
+    for (const kid of family.kids) {
+      btn.textContent = `Saving ${kid.firstName}…`;
+      await addPersonWithRelations(kid, 'child', newId, spouseId);
+      extra++;
+    }
+    for (const kidId of family.linkKids) {
+      const kid = state.people.find(p => String(p.id) === String(kidId));
+      if (!kid) continue;
+      const slot = !personExists(kid.parent1) ? 'parent1' : 'parent2';
+      await appendParentUpdate(kid.id, slot, newId);
+      kid[slot] = newId;
+    }
     hideAddModal();
-    rerenderCurrentView(relatedPerson?.id ?? newId);
+    rerenderCurrentView(anchor);
     if (!state.importMode) {
-      showToast(`${fields.firstName} added!`, 'success');
+      showToast(extra ? `${fields.firstName} and ${extra} more added!` : `${fields.firstName} added!`, 'success');
       trackTreeEvent('person-added', state.sheetId);
       syncFromSheetQuietly(relatedPerson?.id ?? newId, 2000);
     }
   } catch (err) {
     showError(formError, err.message || 'Failed to save. Please check your Apps Script URL.');
+    // Part of it was saved: show it, so a retry doesn't add the same people twice
+    if (saved) {
+      rerenderCurrentView(anchor);
+      showError(formError, `Some people were saved, but not all: ${err.message}. Check the tree before trying again.`);
+    }
   } finally {
     btn.disabled    = false;
     btn.textContent = 'Add Person';
@@ -2975,9 +3117,11 @@ async function addPersonWithRelations({ firstName, lastName, picture, comments }
   if (relation === 'child' && parent2Id) {
     const p1 = relatedPerson;
     const p2 = state.people.find(p => String(p.id) === String(parent2Id));
-    if (p1 && p2 && p1.spouse !== p2.id) {
+    if (p1 && p2 && String(p1.spouse) !== String(p2.id)) {
       await appendSpouseUpdate(p1, p2.id);
       await appendSpouseUpdate(p2, p1.id);
+      p1.spouse = p2.id;
+      p2.spouse = p1.id;
     }
   }
 
@@ -2988,14 +3132,32 @@ async function addPersonWithRelations({ firstName, lastName, picture, comments }
     await appendParentUpdate(relatedPerson.id, slot, newId);
     // If filling parent2 and parent1 exists, link as spouses
     if (slot === 'parent2' && relatedPerson.parent1) {
-      const existingParent = state.people.find(p => p.id === relatedPerson.parent1);
-      if (existingParent && existingParent.spouse !== newId) {
+      const existingParent = state.people.find(p => String(p.id) === String(relatedPerson.parent1));
+      const married = id => id && state.people.some(p => String(p.id) === String(id));
+      if (existingParent && !married(existingParent.spouse)) {
         await appendSpouseUpdate(existingParent, newId);
         await appendSpouseUpdate(newPerson, existingParent.id);
+        existingParent.spouse = newId;
+        newPerson.spouse = existingParent.id;
       }
     }
   }
   return { newId, relatedPerson };
+}
+
+// "🔗 X is the other parent": fill the child's empty parent slot with X
+async function linkSecondParent(child, parentId) {
+  if (!child || !parentId || !canEdit()) return;
+  const slot = !child.parent1 ? 'parent1' : 'parent2';
+  try {
+    await appendParentUpdate(child.id, slot, parentId);
+    child[slot] = parentId;
+    rerenderCurrentView(child.id);
+    showToast('Saved!', 'success');
+    if (!state.importMode) syncFromSheetQuietly(child.id, 2000);
+  } catch (err) {
+    showToast(err.message || 'Could not save.', 'error');
+  }
 }
 
 async function appendSpouseUpdate(person, newSpouseId) {
@@ -3376,13 +3538,23 @@ function zoomToPerson(personId) {
 
 function onWheel(e) {
   e.preventDefault();
+  hideContextMenu();
   const rect   = treeSvg.getBoundingClientRect();
   const factor = e.deltaY < 0 ? 1.1 : 0.9;
   zoom(factor, e.clientX - rect.left, e.clientY - rect.top);
 }
 
+// Any touch, drag or scroll on the tree: close the + menu (it would otherwise
+// stay put while the tree moves under it) and put the phone keyboard away.
+function onTreeInteractionStart() {
+  hideContextMenu();
+  const el = document.activeElement;
+  if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') && !treeSvg.contains(el)) el.blur();
+}
+
 function onMouseDown(e) {
   if (e.button !== 0) return;
+  onTreeInteractionStart();
   view.dragging = true;
   view.startX   = e.clientX;
   view.startY   = e.clientY;
@@ -3416,6 +3588,7 @@ function touchDist(a, b) {
 
 function onTouchStart(e) {
   e.preventDefault();
+  onTreeInteractionStart();
   const rect = treeSvg.getBoundingClientRect();
   if (e.touches.length === 1) {
     touch1 = e.touches[0];
