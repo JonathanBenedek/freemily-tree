@@ -115,6 +115,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // Navbar events
   $('refresh-btn').addEventListener('click', () => { resetToFullTree(); loadTree(state.sheetId); });
   $('setup-close-btn').addEventListener('click', closeSetupScreen);
+  initSideToggle();
   $('back-to-full-btn').addEventListener('click', resetToFullTree);
   $('other-way-btn').addEventListener('click', showOtherConnection);
 
@@ -607,6 +608,25 @@ function showSetupScreen() {
   clientIdInput.value     = state.googleClientId;
   allowedEmailInput.value = state.allowedEmail;
   hideError(setupError);
+}
+
+// Phone on its side: the toolbar column starts hidden (☰ shows it, « Hide hides it).
+// The buttons and the hiding only apply in that layout (style.css).
+function initSideToggle() {
+  const set = (hidden) => {
+    // Keep the tree where it is on screen while the column slides away / back
+    const nav = document.querySelector('#tree-screen .navbar');
+    const sideW = nav && nav.offsetWidth < window.innerWidth / 2 ? nav.offsetWidth : 0;
+    if (sideW && hidden !== document.body.classList.contains('side-collapsed')) {
+      view.x += hidden ? sideW : -sideW;
+      applyTransform();
+    }
+    document.body.classList.toggle('side-collapsed', hidden);
+  };
+  // Every visit starts with the column hidden
+  document.body.classList.add('side-collapsed');
+  $('side-hide-btn').addEventListener('click', () => { toggleTreeMenu(false); set(true); });
+  $('side-show-btn').addEventListener('click', () => set(false));
 }
 
 // ✕ on Settings: back to the tree, or to the home screen if no tree is open

@@ -1596,3 +1596,24 @@ body.request-mode .no-request { display: none; }
   /* No zoom buttons (+, − and ⌂) on a phone on its side: pinch to zoom */
   #zoom-controls { display: none; }
 }
+
+/* ===== Hide / show the landscape toolbar column ===== */
+.side-toggle { display: none; }
+@media (orientation: landscape) and (max-height: 500px) {
+  #tree-screen .side-hide { display: inline-flex; margin-top: auto; width: 100%; color: var(--text2); }
+  #tree-screen .navbar { transition: transform 0.2s ease; }
+  #tree-container, #tree-screen .mode-bar { transition: margin-left 0.2s ease, left 0.2s ease; }
+
+  body.side-collapsed #tree-screen .navbar { transform: translateX(-100%); box-shadow: none; }
+  body.side-collapsed #tree-screen #tree-container { margin-left: 0; }
+  body.side-collapsed #tree-screen .mode-bar { left: 0; padding-left: 56px; }
+  body.side-collapsed .detail-panel { left: 56px; }
+  body.side-collapsed #tree-screen .side-show {
+    display: flex; align-items: center; justify-content: center;
+    position: fixed; z-index: 101;
+    top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left));
+    width: 40px; height: 40px; border-radius: 10px;
+    border: 1.5px solid var(--border); background: rgba(255,255,255,0.95);
+    box-shadow: var(--shadow-lg); font-size: 18px; color: var(--accent); cursor: pointer;
+  }
+}
