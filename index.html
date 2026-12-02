@@ -302,27 +302,11 @@
           <textarea id="form-comments" rows="2" placeholder="Birth year, notes…" enterkeyhint="done"></textarea>
         </div>
 
-        <!-- Add a spouse and children in the same go (editors only) -->
+        <!-- New spouse: make them the other parent of children with one parent (editors only) -->
         <div id="form-family" class="form-family no-request">
           <div id="form-existing-kids" class="form-family-block hidden">
             <div class="form-family-title">👶 Also the parent of</div>
             <div id="form-existing-kids-list" class="form-check-list"></div>
-          </div>
-          <div id="form-spouse-block" class="form-family-block">
-            <div class="form-family-title">💑 Spouse <span class="optional">(optional)</span></div>
-            <div class="form-row">
-              <div class="form-group">
-                <input type="text" id="form-spouse-first" placeholder="First name" aria-label="Spouse's first name" enterkeyhint="done" />
-              </div>
-              <div class="form-group">
-                <input type="text" id="form-spouse-last" placeholder="Last name" aria-label="Spouse's last name" enterkeyhint="done" />
-              </div>
-            </div>
-          </div>
-          <div id="form-kids-block" class="form-family-block">
-            <div class="form-family-title">👶 Children <span class="optional">(optional)</span></div>
-            <div id="form-kids-list"></div>
-            <button type="button" id="form-add-kid-btn" class="link-btn form-add-kid">+ Add a child</button>
           </div>
         </div>
 

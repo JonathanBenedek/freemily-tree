@@ -322,6 +322,7 @@ function renderWidget(type) {
         <span class="guide-sub">Leave it as is and we'll name it after your family, like "Cohen Family Tree". Making one for another side of the family? Type a name, like "Mom's side".</span>
         ${errorBox}
         <button type="button" id="guide-create-btn" class="btn btn-primary">Sign in with Google &amp; create my tree</button>
+        ${driveTickHint}
       </div>`;
   }
   const withCode = type === 'sheet+code';
@@ -426,11 +427,24 @@ const SHEET_PROBLEMS = {
 };
 
 // ── Actions ───────────────────────────────────────────────────────────
-function guideError(html) {
+function guideError(html, { soft = false } = {}) {
   const el = $('guide-connect-error');
   if (!el) { showToast(html.replace(/<[^>]+>/g, ''), 'error'); return; }
   el.innerHTML = html;
+  el.classList.toggle('guide-soft', soft);
   el.classList.remove('hidden');
+}
+
+// Google's permission screen lists "Google Drive files" with a tick box.
+// If it's left unticked, the app gets no access: say so before, and gently after.
+const driveTickHint = `<span class="guide-sub guide-drive-hint">On Google's screen, make sure the <strong>Google Drive</strong> box is ticked, then tap <strong>Continue</strong>. The app can only see the family tree files it creates or you choose, nothing else in your Drive.</span>`;
+const driveTickHelp = () => `
+  <strong>Almost there, one box to tick.</strong>
+  Google didn't give the app access to Google Drive, so it couldn't make your sheet. Tap the button again, and on Google's screen tick
+  <em>"See, edit, create, and delete only the specific Google Drive files you use with this app"</em>, then tap <strong>Continue</strong>.`;
+function showSignInError(err) {
+  if (err?.code === 'drive-unticked') guideError(driveTickHelp(), { soft: true });
+  else guideError(esc(err.message));
 }
 function clearGuideError() { $('guide-connect-error')?.classList.add('hidden'); }
 
@@ -481,7 +495,7 @@ async function guideDrivePick() {
     if (!id) return; // cancelled
     await checkAndOpenWithToken(token, id, btn);
   } catch (err) {
-    guideError(esc(err.message));
+    showSignInError(err);
   }
 }
 
@@ -539,7 +553,7 @@ async function guideCreateTree() {
     showToast('Your tree is ready! Tap + on your box to add your family.', 'success');
     trackTreeEvent('tree-created', id);
   } catch (err) {
-    guideError(esc(err.message));
+    showSignInError(err);
   }
 }
 

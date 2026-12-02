@@ -1472,20 +1472,12 @@ body.request-mode .request-only { display: block; }
 .setup-card { position: relative; }
 .setup-close { position: absolute; top: 16px; right: 16px; width: 32px; height: 32px; font-size: 14px; }
 
-/* Add dialog: spouse and children in the same go */
+/* Add dialog: "Also the parent of" ticks when adding a spouse */
 body.request-mode .no-request { display: none; }
-.form-family { border-top: 1px solid var(--border); margin-top: 4px; padding-top: 14px; }
+.form-family { margin-top: 4px; }
 .form-family-block { margin-bottom: 14px; }
 .form-family-title { font-size: 13px; font-weight: 700; color: var(--text2); margin-bottom: 8px; }
 .form-family .form-group { margin-bottom: 8px; }
-.form-kid-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
-.form-kid-row input { flex: 1; min-width: 0; }
-.form-kid-remove {
-  flex: none; width: 28px; height: 28px; border: none; border-radius: 50%;
-  background: var(--surface2); color: var(--text2); cursor: pointer; font-size: 12px;
-}
-.form-kid-remove:hover { background: var(--border); }
-.form-add-kid { font-size: 13px; padding: 2px 0; }
 .form-check-list label {
   display: flex; gap: 8px; align-items: center; font-size: 14px; font-weight: 400;
   text-transform: none; letter-spacing: 0; color: var(--text); margin-bottom: 6px; cursor: pointer;
@@ -1617,3 +1609,8 @@ body.request-mode .no-request { display: none; }
     box-shadow: var(--shadow-lg); font-size: 18px; color: var(--accent); cursor: pointer;
   }
 }
+
+/* A gentle "one more step" instead of a red error */
+.error-msg.guide-soft { background: #fff8e8; border-color: #f2d9a0; color: #7a5410; }
+.error-msg.guide-soft strong, .error-msg.guide-soft em { color: #5c3d06; }
+.guide-drive-hint { margin-top: 10px; }

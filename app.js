@@ -152,7 +152,6 @@ document.addEventListener('DOMContentLoaded', () => {
   ctxAddChild.addEventListener('click',  () => { const t = ctxTarget; hideContextMenu(); openAddModal('child',  t); });
   ctxAddSpouse.addEventListener('click', () => { const t = ctxTarget; hideContextMenu(); openAddModal('spouse', t); });
   ctxAddParent.addEventListener('click', () => { const t = ctxTarget; hideContextMenu(); openAddModal('parent', t); });
-  $('form-add-kid-btn').addEventListener('click', addKidRow);
   ctxLinkParent.addEventListener('click', () => { const t = ctxTarget, pid = ctxLinkParent.dataset.parentId; hideContextMenu(); linkSecondParent(t, pid); });
   document.addEventListener('click', hideContextMenu);
 
@@ -960,7 +959,10 @@ function getTokenClient() {
         // drive.file the built-in sign-in can't open, create or share sheets.
         if (usingSharedSignIn() && !google.accounts.oauth2.hasGrantedAllScopes(resp, SCOPE_DRIVE_FILE)) {
           needConsentScreen = true; // next try must show Google's screen again, not reuse this answer
-          finishToken(null, new Error('Google didn\'t give the app access to your family sheet. Tap the button again, and on the Google screen tick the box "See, edit, create, and delete only the specific Google Drive files you use with this app", then tap Continue.'));
+          // Usually the first sign-in: on Google's screen the Drive box was left unticked
+          const err = new Error('One more step: tap the button again, tick the Google Drive box on Google\'s screen, then tap Continue.');
+          err.code = 'drive-unticked';
+          finishToken(null, err);
           return;
         }
         needConsentScreen = false;
@@ -2963,23 +2965,13 @@ function openAddModal(relation, relatedPerson) {
   addModal.classList.remove('hidden');
 }
 
-// ── Spouse and children in the same go ─────────────────────────────
+// ── New spouse: also the other parent of children with one parent ────
 const personName = p => `${p.firstName || ''} ${p.lastName || ''}`.trim();
 const personExists = id => id && state.people.some(p => String(p.id) === String(id));
 
 function setupFamilyFields(relation, relatedPerson) {
-  $('form-spouse-first').value = '';
-  $('form-spouse-last').value  = '';
-  $('form-kids-list').innerHTML = '';
-  // No spouse fields when the new person IS the spouse, or is a parent who
-  // will be married to the child's other parent automatically.
-  const parentGetsSpouse = relation === 'parent' && relatedPerson &&
-    [relatedPerson.parent1, relatedPerson.parent2].some(personExists);
-  $('form-spouse-block').classList.toggle('hidden', relation === 'spouse' || !!parentGetsSpouse);
-  // No children fields for a new parent: their child is who you started from
-  $('form-kids-block').classList.toggle('hidden', relation === 'parent');
-  // New spouse: offer to make them the other parent of children who have
-  // only one parent recorded (the person they're marrying).
+  // Children who have only one parent recorded (the person being married):
+  // offer to record the new spouse as their other parent.
   const kids = relation === 'spouse' && relatedPerson
     ? state.people.filter(c => {
         const ps = [c.parent1, c.parent2].filter(personExists).map(String);
@@ -2991,38 +2983,8 @@ function setupFamilyFields(relation, relatedPerson) {
   $('form-existing-kids').classList.toggle('hidden', !kids.length);
 }
 
-function addKidRow() {
-  const row = document.createElement('div');
-  row.className = 'form-kid-row';
-  row.innerHTML = `
-    <input type="text" class="kid-first" placeholder="First name" aria-label="Child's first name" enterkeyhint="done" />
-    <input type="text" class="kid-last" placeholder="Last name" aria-label="Child's last name" enterkeyhint="done" />
-    <button type="button" class="form-kid-remove" aria-label="Remove this child" title="Remove">✕</button>`;
-  // Children usually share the family name: suggest the one typed above
-  row.querySelector('.kid-last').value = formLastName.value.trim();
-  row.querySelector('.form-kid-remove').addEventListener('click', () => row.remove());
-  $('form-kids-list').appendChild(row);
-  row.querySelector('.kid-first').focus();
-}
-
-function readFamilyFields(relation) {
-  const blank = { picture: '', comments: '' };
-  const spouseShown = !$('form-spouse-block').classList.contains('hidden');
-  const spouse = spouseShown
-    ? { ...blank, firstName: $('form-spouse-first').value.trim(), lastName: $('form-spouse-last').value.trim() }
-    : null;
-  if (spouse && !spouse.firstName && spouse.lastName) return { error: "Please add the spouse's first name." };
-  const kids = [];
-  if (relation !== 'parent') {
-    for (const row of $('form-kids-list').querySelectorAll('.form-kid-row')) {
-      const firstName = row.querySelector('.kid-first').value.trim();
-      const lastName  = row.querySelector('.kid-last').value.trim();
-      if (!firstName && lastName && lastName !== formLastName.value.trim()) return { error: "Please add each child's first name." };
-      if (firstName) kids.push({ ...blank, firstName, lastName });
-    }
-  }
-  const linkKids = [...$('form-existing-kids-list').querySelectorAll('input:checked')].map(i => i.value);
-  return { spouse: spouse?.firstName ? spouse : null, kids, linkKids };
+function readLinkKids() {
+  return [...$('form-existing-kids-list').querySelectorAll('input:checked')].map(i => i.value);
 }
 
 function hideAddModal() {
@@ -3047,8 +3009,7 @@ async function onAddFormSubmit(e) {
     showError(formError, 'First name is required.');
     return;
   }
-  const family = requestMode() ? { spouse: null, kids: [], linkKids: [] } : readFamilyFields(relation);
-  if (family.error) { showError(formError, family.error); return; }
+  const linkKids = requestMode() ? [] : readLinkKids();
 
   if (requestMode()) {
     const req = buildRequest({ kind: 'add', relation, relatedTo: relatedId, parent2: parent2Id, newPerson: fields, note: $('form-note').value });
@@ -3067,20 +3028,7 @@ async function onAddFormSubmit(e) {
     const { newId, relatedPerson } = await addPersonWithRelations(fields, relation, relatedId, parent2Id);
     saved = true;
     anchor = relatedPerson?.id ?? newId;
-    // Spouse and children typed in the same form
-    let spouseId = relation === 'spouse' ? relatedId : '';
-    let extra = 0;
-    if (family.spouse) {
-      btn.textContent = 'Saving spouse…';
-      spouseId = (await addPersonWithRelations(family.spouse, 'spouse', newId)).newId;
-      extra++;
-    }
-    for (const kid of family.kids) {
-      btn.textContent = `Saving ${kid.firstName}…`;
-      await addPersonWithRelations(kid, 'child', newId, spouseId);
-      extra++;
-    }
-    for (const kidId of family.linkKids) {
+    for (const kidId of linkKids) {
       const kid = state.people.find(p => String(p.id) === String(kidId));
       if (!kid) continue;
       const slot = !personExists(kid.parent1) ? 'parent1' : 'parent2';
@@ -3090,7 +3038,7 @@ async function onAddFormSubmit(e) {
     hideAddModal();
     rerenderCurrentView(anchor);
     if (!state.importMode) {
-      showToast(extra ? `${fields.firstName} and ${extra} more added!` : `${fields.firstName} added!`, 'success');
+      showToast(`${fields.firstName} added!`, 'success');
       trackTreeEvent('person-added', state.sheetId);
       syncFromSheetQuietly(relatedPerson?.id ?? newId, 2000);
     }
@@ -3099,7 +3047,7 @@ async function onAddFormSubmit(e) {
     // Part of it was saved: show it, so a retry doesn't add the same people twice
     if (saved) {
       rerenderCurrentView(anchor);
-      showError(formError, `Some people were saved, but not all: ${err.message}. Check the tree before trying again.`);
+      showError(formError, `${fields.firstName} was saved, but not every link: ${err.message}. Check the tree before trying again.`);
     }
   } finally {
     btn.disabled    = false;
